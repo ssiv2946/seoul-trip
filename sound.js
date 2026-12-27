@@ -415,6 +415,8 @@ export function autumn(cfg, keep, read) {
         duck(k==='stamp' ? .51:1.03)
         shot(k,k==='stamp' ? .58:.39)
         break
+      case 'pn12':shot(k,.44,v);break
+      case 'um12':case 'wing12':case 'throw12':shot(k,.30,roll(.94,1.06));break
       default:shot(k,.36)
     }
   }
