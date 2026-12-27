@@ -1,7 +1,7 @@
 /* 중요 건물을 짓는 공구: 자기 자리(가운데, 앞이 +z) 기준으로 벽, 구멍, 기둥, 지붕을 만들고 재질별로 합침 */
 export function kitOf(X){
  const{THREE,tex,C,onTime,rnd}=X,V=THREE.Vector3,{Shape,Path,ExtrudeGeometry,ShapeGeometry}=THREE,uI={value:new V(1,1,1)},MT={},glowM=[];
- onTime.push(i=>{uI.value.set(...[[1.02,.98,.92],[.92,.76,.58],[.74,.55,.38]][i]);for(const f of glowM)f(i)});
+ const MX9=(w,A)=>A[0].map((_,q)=>w[0]*A[0][q]+w[1]*A[1][q]+w[2]*A[2][q]);let W9=[1,0,0];X.mix9(w=>{W9=w;uI.value.set(...MX9(w,[[1.02,.98,.92],[.92,.76,.58],[.74,.55,.38]]));for(const f of glowM)f(w)});
  /* ---------- 무늬 그림 ---------- */
  const noise=(g,w,h,n,a)=>{for(let i=0;i<n;i++){const l=rnd()>.5?255:0;g.fillStyle=`rgba(${l},${l},${l},${rnd()*a})`;g.fillRect(rnd()*w,rnd()*h,2+rnd()*26,2+rnd()*14)}};
  const bricks=(base,mort,bw,bh,v,W=512,H=512)=>tex(W,H,(g,w,h)=>{g.fillStyle=mort;g.fillRect(0,0,w,h);for(let r=0;r*bh<h;r++)for(let i=-1;i*bw<w;i++){const c=C(base).multiplyScalar(1+(rnd()-.5)*v);g.fillStyle='#'+c.getHexString();g.fillRect(i*bw+(r&1)*bw/2+1,r*bh+1,bw-2,bh-2)}noise(g,w,h,500,.05)},1);
@@ -110,10 +110,10 @@ export function kitOf(X){
   if(o&&o.includes('g')){m.transparent=true;m.opacity=b==='net'?.75:.34;m.depthWrite=false}else if(BMP[b]){m.bumpMap=map;m.bumpScale=BMP[b]}
   if(GLS[b]){m.onBeforeCompile=s=>{s.uniforms.uSk=uSk;s.uniforms.uSh=uSh;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGN,vGP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGN=mat3(modelMatrix)*normal;vGP=(modelMatrix*vec4(position,1.)).xyz;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGN,vGP;uniform vec3 uSk,uSh;float gh(float n){return fract(sin(n*91.7)*4375.5);}').replace('#include <opaque_fragment>',`{float mk=${GLS[b]};vec3 V=normalize(cameraPosition-vGP),N=normalize(vGN);float pn=gh(floor(dot(vGP.xz,vec2(N.z,-N.x))/1.2)+floor(vGP.y/1.6)*17.);N=normalize(N+(vec3(pn,gh(pn*9.),gh(pn*5.))-.5)*.035);vec3 r=reflect(-V,N);float az=atan(r.x,r.z)*9.,sl=.03+.16*gh(floor(az))*step(.35,gh(floor(az)+7.)),f=.10+.90*pow(1.-max(dot(V,N),0.),3.);vec3 c=r.y>sl?mix(uSh,uSk,smoothstep(0.,.75,r.y)):uSh*mix(.34,.55,gh(floor(az)));outgoingLight=mix(outgoingLight,c,mk*min(.86,f*1.25));}\n#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'gl'+b}
   return MT[k]=m};
- const uSk={value:new V(.16,.32,.62)},uSh={value:new V(.62,.72,.82)};onTime.push(i=>{uSk.value.set(...[[.16,.32,.62],[.22,.24,.42],[.012,.018,.045]][i]);uSh.value.set(...[[.62,.72,.82],[.95,.62,.38],[.05,.06,.10]][i])});
+ const uSk={value:new V(.16,.32,.62)},uSh={value:new V(.62,.72,.82)};X.mix9(w=>{uSk.value.set(...MX9(w,[[.16,.32,.62],[.22,.24,.42],[.012,.018,.045]]));uSh.value.set(...MX9(w,[[.62,.72,.82],[.95,.62,.38],[.05,.06,.10]]))});
  /* 방 안 재질: 계산해 둔 빛 상자를 읽음. 윤기 있는 바닥은 등과 창을 흐리게 비춤 */
  const uW={value:new V(1,1,1)},uL={value:new V(1,1,1)},uSn={value:1},GLO={lam:.62,lam2:.4,oak:.26,oakh:.26,pine:.2,pineh:.2,wen:.3,wenh:.3,wallp:0,leath:.22,tileg:.42,tileb:.34,tilef:.26,tiled:.4,cnt:.34,wtile:.36,stuc:0,gstep:.32,rat:0,quilt:0,flo1:0,flo2:0,fab:0,gw:.5,mir:1.6,floorW:.42,shine:.62,marble:.55,court:.5,terra:.5,metal:.5,steel:.42,wood:.14,plank:.34,jeon:.16,ceil:0,white:0,plaster:0,ceilT:0,plant:0,books:0,carpet:0,plain:.07,slat:.12,desk:.22};
- const setL=i=>{uW.value.set(...[[1,1,1.02],[1,.68,.42],[.014,.018,.034]][i]);uL.value.set(...[[.98,.97,.93],[1,.86,.68],[1,.84,.62]][i]);uSn.value=X.sunOn()?[1,.8,0][i]:0};onTime.push(setL);setL(X.tod());
+ const setL=w=>{uW.value.set(...MX9(w,[[1,1,1.02],[1,.68,.42],[.014,.018,.034]]));uL.value.set(...MX9(w,[[.98,.97,.93],[1,.86,.68],[1,.84,.62]]));uSn.value=X.sunOn()?w[0]+w[1]*.8:0};X.mix9(setL);
  const NOV=new THREE.Data3DTexture(new Uint8Array([62,62,225,255]),1,1,1);NOV.needsUpdate=true;
  const newVol=ry=>({uVol:{value:NOV},uOrg:{value:new V()},uInv:{value:new V(1,1,1)},uC:{value:.3},uR:{value:new THREE.Vector2(Math.cos(ry),Math.sin(ry))},uTop:{value:3},uP:{value:new THREE.Vector2(1,1)},m:{}});
  const vmat=(k,U)=>{if(U.m[k])return U.m[k];const[b,o]=k.split(':'),[map]=T[b]?tx(b):[null,1],gl=GLO[b]??.05,m=new THREE.MeshLambertMaterial({map,vertexColors:true,side:o.includes('2')?THREE.DoubleSide:THREE.FrontSide,shadowSide:THREE.DoubleSide});if(o.includes('t')){m.alphaTest=.5}else if(o.includes('g')){m.transparent=true;m.opacity=.3;m.depthWrite=false}
@@ -130,7 +130,7 @@ vec3 lc(vec3 v){return uL*v.x*uP.x+uW*v.y*uP.y;}`).replace('#include <lights_fra
   m.customProgramCacheKey=()=>'vol3';return U.m[k]=m};
  /* 물건 밑에 까는 부드러운 그늘 */{const S=64,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),d=g.createImageData(S,S),f=t=>{const u=Math.min(1,(1-Math.abs(t/(S-1)*2-1))/.55);return u*u*(3-2*u)};for(let y=0;y<S;y++)for(let x=0;x<S;x++)d.data[(y*S+x)*4+3]=255*f(x)*f(y);g.putImageData(d,0,0);MT['shade:g']=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:'#1a120a',transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})}
  /* 스스로 빛나는 재질: 낮, 노을, 밤 밝기 */
- const lit=(k,map,l,o={})=>{if(MT[k])return MT[k];const m=new THREE.MeshBasicMaterial({map,vertexColors:true,...o});glowM.push(i=>m.color.setScalar(l[i]));m.color.setScalar(l[X.tod()]);return MT[k]=m};
+ const lit=(k,map,l,o={})=>{if(MT[k])return MT[k];const m=new THREE.MeshBasicMaterial({map,vertexColors:true,...o});{const g=w=>m.color.setScalar(l[0]*w[0]+l[1]*w[1]+l[2]*w[2]);glowM.push(g);g(W9)}return MT[k]=m};
  class Kit{constructor(){this.b=new Map();this.fn=null;this.pt=new Map();this.em=[]}
   /* 미리 만든 물건 놓기 */
   put(n,x,y,z,ry=0,s=1){let a=this.pt.get(n);a||this.pt.set(n,a=[]);const c=Math.cos(ry)*s,q=Math.sin(ry)*s;a.push(c,0,-q,0,0,s,0,0,q,0,c,0,x,y,z,1);return this}
