@@ -226,7 +226,7 @@ const motion=`
 `
 export function people(T,clock){
  const close=wardrobe(T,false),far=wardrobe(T,true),ft=faces(T)
- const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});m.defines={DRY20:1}
  m.onBeforeCompile=s=>{
  Object.assign(s.uniforms,{uL:clock,dressRows:{value:close.t},farRows:{value:far.t},portraits:{value:ft}})
  s.vertexShader=vertex+s.vertexShader.replace('#include <beginnormal_vertex>',motion).replace('#include <color_vertex>','').replace('#include <begin_vertex>',`

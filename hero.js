@@ -232,7 +232,7 @@ export function hero(THREE,o={}){
  const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;
 
  /* 재질: 밖에서는 해, 안에서는 그 자리의 방 빛을 씀 */
- const E=Array.from({length:6},()=>new V(.6,.6,.6)),un={uE:{value:E},uIn:{value:0},uFa:{value:1},uFc:{value:ft},uBl:{value:0},uRi:{value:.25},uK:{value:1}},mt=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ const E=Array.from({length:6},()=>new V(.6,.6,.6)),un={uE:{value:E},uIn:{value:0},uFa:{value:1},uFc:{value:ft},uBl:{value:0},uRi:{value:.25},uK:{value:1}},mt=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});mt.defines={DRY20:1};
  mt.onBeforeCompile=s=>{Object.assign(s.uniforms,un);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vFu;varying vec3 vWn,vWq;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFu=uv;').replace('#include <project_vertex>','#include <project_vertex>\nvWn=mat3(modelMatrix)*objectNormal;vWq=(modelMatrix*vec4(transformed,1.)).xyz;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vFu;varying vec3 vWn,vWq;uniform vec3 uE[6];uniform float uIn,uFa,uBl,uRi,uK;uniform sampler2D uFc;').replace('#include <color_fragment>','#include <color_fragment>\nif(uFa<.99){vec2 q=floor(mod(gl_FragCoord.xy,4.));float d=fract(52.9829189*fract(dot(q+.5,vec2(.06711056,.00583715))));if(d>uFa)discard;}if(vFu.x>.01){vec4 f=texture2D(uFc,vec2((clamp(vFu.x,0.,1.)+mod(uBl,3.))/3.,(clamp(vFu.y,0.,1.)+1.-floor(uBl/3.))*.5));diffuseColor.rgb=mix(diffuseColor.rgb,f.rgb,f.a);}')
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>

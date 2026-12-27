@@ -224,6 +224,7 @@ export function autumn(cfg, keep, read) {
     s.buffer=b
     s.playbackRate.value=rate
     s.loop=loop
+    if(loop&&/20$/.test(key)){s.loopStart=.2;s.loopEnd=6.2}
     s.connect(p||g)
     count++
     const v={s,g,p,key}
@@ -543,7 +544,10 @@ export function autumn(cfg, keep, read) {
     const night=tod===2
     const street=avenue*(1-.68*forest)*(night ? .66:1)
     const quietSky=1-.92*wind
-    const gust=1+.15*Math.sin(time*.37)+.089*Math.cos(time*.65)
+    const gust=1+.5*(state.snow||0)+.15*Math.sin(time*.37)+.089*Math.cos(time*.65)
+    const wet=state.rain||0
+    bed('rain','rain20',exterior,.40*wet,cabin?.9:1,.7)
+    bed('umb','umb20',exterior,state.umb?.26*wet:cabin?.22*wet:0,cabin?.8:1,.2)
     const flow=.94+.10*Math.sin(time*.26)
     smooth(wall.frequency,inside?970:cabin?1420:under?4100:16500,.19)
     smooth(exterior.gain,inside ? .26:cabin ? .47:under ? .64:1,.39)
