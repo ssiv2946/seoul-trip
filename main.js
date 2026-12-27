@@ -137,6 +137,7 @@ THREE.ShaderChunk.fog_fragment=`#ifdef USE_FOG
  {float fd=length(vFogV);vec3 wd=(vec4(vFogV,0.)*viewMatrix).xyz;if(TOON){float ff=1.-exp(-pow(fd*-fogDensity,1.15));gl_FragColor.rgb=mix(gl_FragColor.rgb,toonAir(wd),clamp(ff,0.,.95));}else{float ff=1.-exp(-pow(fd*fogDensity,1.35));gl_FragColor.rgb=mix(gl_FragColor.rgb,airCol(wd),clamp(ff,0.,.97));}}
 #endif`;
 
+{let ok=1;try{ok=document.createElement('canvas').getContext('webgl2')}catch(e){ok=0}if(!ok){$('go').querySelector('span').textContent='이 기기에서는 실행할 수 없음';const q=document.createElement('p');q.textContent='3D 화면 기능(WebGL)이 꺼져 있거나 지원되지 않습니다. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.';$('go').before(q)}}
 const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
