@@ -1,5 +1,5 @@
 /* 현대 건물: 서울시청, 서울역, 동대문디자인플라자, 전쟁기념관, N서울타워 전망대 */
-import{terrace}from'./pal.js';import{DDP}from'./ddp.js';import{ktx}from'./station.js';import{yong}from'./yong.js';
+import{terrace}from'./pal.js';import{DDP}from'./ddp.js';import{ktx}from'./station.js';import{yong}from'./yong.js';import{gjang}from'./gjang.js';
 const cr=(P,t)=>{const n=P.length-1,f=Math.min(n-1e-6,Math.max(0,t*n)),i=f|0,u=f-i,a=P[Math.max(0,i-1)],b=P[i],c=P[i+1],d=P[Math.min(n,i+2)];return b.map((_,k)=>.5*(2*b[k]+(c[k]-a[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u*u+(3*b[k]-a[k]-3*c[k]+d[k])*u*u*u))};
 export const lits=S=>{const K=S.KT;K.lit('sky',K.tx('glassL')[0],[1.05,.95,.16]);K.lit('glow',null,[.95,1.1,1.25]);K.lit('glow2',null,[1.05,1.05,1.05])};
 export const rail=(S,k,x0,z0,x1,z1,y,m='metal:i')=>{const l=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(l/2));for(let i=0;i<=n;i++)k.box('plain'+(m.includes(':i')?':i':''),x0+(x1-x0)*i/n,y,z0+(z1-z0)*i/n,.06,1.05,.06,'#b8bcc0');k.strip('plain'+(m.includes(':i')?':i':''),[[x0,y+1.02,z0],[x1,y+1.02,z1]],.08,.06,'#c8ccd0');k.quad('plain:g2',[x0,y+.1,z0],[x1,y+.1,z1],[x1,y+.98,z1],[x0,y+.98,z0],'#cfe0e6');S.wc(x0,z0,x1,z1,.1)};
@@ -64,4 +64,4 @@ const OY=109.9,obs={n:'N서울타워 전망대',note:'전망대 안에서 창 �
    for(let i=0;i<4;i++){const t=.5+i*Math.PI/2;/* 망원경 */const[x,,z]=P(11.4,t,0);k.cyl('plain:i',x,OY,z,.16,.1,1.15,10,'#5a6068');k.box('steel:i',x,OY+1.15,z,.34,.3,.62,'#e4e8ea',t);S.circ(x,z,.25)}for(let i=0;i<6;i++){const t=.2+i*Math.PI/3,[x,,z]=P(5.5,t,0);k.box('wood:i',x,OY+.38,z,2,.1,.6,'#e8cfae',t);k.box('plain:i',x,OY,z,1.7,.38,.4,'#5a6068',t)}
    S.rooms.push([-13,13,-13,13,'N서울타워 전망대',OY-1,OY+4])}],
  block:(S,u,v)=>{const r=Math.hypot(u,v);return r>12.05||r<4.95||Array.from({length:4},(_,i)=>.5+i*Math.PI/2).some(t=>Math.hypot(u-Math.sin(t)*11.4,v-Math.cos(t)*11.4)<.5)}};
-export const NEW=[hall,ktx,yong,ddp,war,obs];
+export const NEW=[hall,ktx,yong,gjang,ddp,war,obs];

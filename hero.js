@@ -57,7 +57,7 @@ export function hero(THREE,o={}){
  // 치마 앞뒤를 양쪽 다리에 나눠서 주름을 잇는다.
  loft([[0,.175,0,.38,.295],[0,.2,0,.382,.29],[0,.36,0,.359,.26],[0,.64,0,.31,.244],[0,.88,0,.255,.21],[0,1.115,0,.196,.149],[0,1.18,0,.159,.132]],36,2,'pant',(x,y,z,t)=>{
  const j=Math.round(t*2);
- rings[j].userData.y=y;return [I('skirt'+j)]
+ rings[j].userData.y=y;rings[j].userData.j=j;return [I('skirt'+j)]
  },(t,a,y)=>[1+.035*Math.cos(12*a+y),.94+.14*Math.cos(a*12+y)+(y<.207?.24:0)]);
  }else if(puff){line([[0,.846,.165],[0,1.24,.166],[0,1.341,.132]],.011,"rib",torso)}else if(fit===1)slab(0,.99,.141,.138,.085,.028,'hood',torso);
  else{
@@ -169,7 +169,32 @@ export function hero(THREE,o={}){
  slab(0,1.742,.193,.023,.019,.009,'gold',HD)
  }else{
  loft([[0,1.773,0,.011,.01],[.004,1.822,0,.015,.014],[.034,1.844,0,.024,.013],[.08,1.846,0,.003,.003]],8,2,'hair',one('sprout'));
- if(!short)for(const j of [0,1])slab(.135-j*.014,1.63+j*.025,.159-j*.002,.031,.008,.01,'gold',one('cap'),.4)
+ // 앞머리 삼각형의 깊이를 따라 두 개의 금색 실핀을 구부린다.
+ if(!short){
+ const end=X.length
+ function surface(x,y){
+ let depth=.09
+ for(let k=0;k<end;k+=3){
+ const i=X[k]*3,j=X[k+1]*3,l=X[k+2]*3
+ if(i<3*start||G[i/3]!=='hair')continue
+ const u=P[j]-P[i],v=P[j+1]-P[i+1],w=P[l]-P[i],h=P[l+1]-P[i+1],det=u*h-v*w
+ if(Math.abs(det)<1e-9)continue
+ const b=((x-P[i])*h-(y-P[i+1])*w)/det,c=((y-P[i+1])*u-(x-P[i])*v)/det
+ if(b>=0&&c>=0&&b+c<=1)depth=Math.max(depth,P[i+2]*(1-b-c)+P[j+2]*b+P[l+2]*c)
+ }
+ return depth
+ }
+ for(const j of [0,1]){
+ const pts=[]
+ for(let i=0;i<=5;i++){
+ const x=.101+i*.010-j*.011,y=1.623+i*.004+j*.026
+ pts.push([x,y,surface(x,y)+.004])
+ }
+ line(pts,.009,'gold',one('cap'),1,8)
+ for(const t of [0,5])oval(pts[t],[.009,.009,.009],'gold',one('cap'),1,0,0,6,4)
+ }
+ }
+
  }
  for(let i=start;i<G.length;i++){
   P[i*3]*=1.13;P[i*3+1]=1.582+(P[i*3+1]-1.595)*1.045;P[i*3+2]*=1.08
@@ -233,6 +258,7 @@ export function hero(THREE,o={}){
 
  /* 재질: 밖에서는 해, 안에서는 그 자리의 방 빛을 씀 */
  const E=Array.from({length:6},()=>new V(.6,.6,.6)),un={uE:{value:E},uIn:{value:0},uFa:{value:1},uFc:{value:ft},uBl:{value:0},uRi:{value:.25},uK:{value:1}},mt=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});mt.defines={DRY20:1};
+ mt.defines={DRY20:1};
  mt.onBeforeCompile=s=>{Object.assign(s.uniforms,un);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vFu;varying vec3 vWn,vWq;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFu=uv;').replace('#include <project_vertex>','#include <project_vertex>\nvWn=mat3(modelMatrix)*objectNormal;vWq=(modelMatrix*vec4(transformed,1.)).xyz;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vFu;varying vec3 vWn,vWq;uniform vec3 uE[6];uniform float uIn,uFa,uBl,uRi,uK;uniform sampler2D uFc;').replace('#include <color_fragment>','#include <color_fragment>\nif(uFa<.99){vec2 q=floor(mod(gl_FragCoord.xy,4.));float d=fract(52.9829189*fract(dot(q+.5,vec2(.06711056,.00583715))));if(d>uFa)discard;}if(vFu.x>.01){vec4 f=texture2D(uFc,vec2((clamp(vFu.x,0.,1.)+mod(uBl,3.))/3.,(clamp(vFu.y,0.,1.)+1.-floor(uBl/3.))*.5));diffuseColor.rgb=mix(diffuseColor.rgb,f.rgb,f.a);}')
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
@@ -314,6 +340,31 @@ export function hero(THREE,o={}){
  fore.quaternion.slerp(rot.setFromUnitVectors(rest.normalize(),aim),k);
  }
  BN.chest.userData.origin=new V(0,1.18,-.012);
+ // pose12가 update 이후에 지정한 우산 자세만 최종 행렬 갱신 전에 맞춘다.
+ const worldUpdate=mesh.updateMatrixWorld,handle=new V()
+ mesh.updateMatrixWorld=function(force){
+ const rain=obj.children[2]
+ if(rain?.visible&&Math.abs(BN.armR.rotation.x+2.95)<.002&&Math.abs(BN.foreR.rotation.x+.12)<.002){
+ const y=BN.hip.position.y+.57
+ reach(-1,-.31,y,.277,1,true)
+ handle.set(0,-.48,0).applyQuaternion(rain.quaternion)
+ rain.position.set(-.31,y,.277).sub(handle)
+ }
+ worldUpdate.call(this,force)
+ }
+ // 걸상 / 바닥에 앉을 때의 단면 중심과 반경. 뒤판은 방석에 닿고 앞판은 무릎을 덮는다.
+ const lap=[
+ [.53,.389,.205,.35, .852,.61,.16,.39],
+ [.537,.39,.207,.356, .86,.612,.17,.39],
+ [.554,.39,.207,.36, .869,.609,.178,.396],
+ [.607,.384,.205,.366, .892,.602,.19,.405],
+ [.679,.382,.20,.367, .914,.562,.224,.413],
+ [.776,.375,.199,.369, .942,.485,.297,.415],
+ [.817,.21,.36,.36, .975,.31,.462,.41],
+ [.89,.19,.369,.352, 1.022,.295,.454,.396],
+ [.959,.177,.366,.329, 1.094,.264,.451,.357],
+ [1.006,.103,.278,.273, 1.136,.14,.308,.285],
+ [1.115,0,.149,.196, 1.115,0,.149,.196]]
  const update=(dt,q)=>{
  slot=0;tm+=dt;
  const speed=q.v||0,old=ph,d=q.distance??speed*dt;
@@ -363,6 +414,11 @@ export function hero(THREE,o={}){
  const a=p['o'+s];set('foot'+s,a,0,-p['t'+s+'z']*.7);
  set('toe'+s,-cl(p['t'+s]+p['k'+s]+a+p.hipP,0,.7)*(1-W.fly)*(1-W.air),0,0)
  }
+ if(fit===4&&(W.seat||W.sit)){
+ const height=BN.hip.position.y+.156+.106*W.sit
+ reach(1,.168,height,.315,W.seat+W.sit,true)
+ reach(-1,-.168,height,.315,W.seat+W.sit,true)
+ }
  if(chew>.001)reach(-1,-.046,1.423+.027*Math.sin(tm*7),.247,chew,false);
  if(photo>.001)for(const s of [1,-1])reach(s,s*.119,1.477,.334,photo,false);
  if(W.bike>.001)for(const s of [1,-1])reach(s,s*.275,1.035,.613,W.bike,true);
@@ -399,6 +455,19 @@ export function hero(THREE,o={}){
  const q=y-.9;
  r.position.set(0,mix(y,(yl+yr)*.5,k*(.56+.44*seated))-.9-q*Math.cos(r.rotation.x),
  k*((zl+zr)*.5-.024*bounce)-q*Math.sin(r.rotation.x));
+ // 앉으면 무릎 위에 여유를 두고 아래쪽만 걸상 앞쪽에 모은다.
+ const sit=Math.max(W.seat,W.sit)
+ if(sit>.001){
+ const index=r.userData.j,profile=lap[Math.min(index,10)],floor=W.sit
+ const cy=mix(profile[0],profile[4],floor),cz=mix(profile[1],profile[5],floor)
+ const rz=mix(profile[2],profile[6],floor),rx=mix(profile[3],profile[7],floor)
+ const w=index<10?sit:0
+ r.rotation.x*=1-w
+ r.position.y=mix(r.position.y,cy-y,w)
+ r.position.z=mix(r.position.z,cz,w)
+ r.scale.x=mix(r.scale.x,rx/(.254+.128*ss(.88,.2,y)-.06*ss(.88,1.12,y)),w)
+ r.scale.z=mix(r.scale.z,rz/(.21+.084*ss(.88,.2,y)-.06*ss(.88,1.12,y)),w)
+ }
  }
  }
  BN.bag.scale.setScalar(1-.999*Math.max(W.drive,W.lie,W.seat,W.bike));

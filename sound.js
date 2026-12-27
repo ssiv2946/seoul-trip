@@ -9,7 +9,7 @@ export function autumn(cfg, keep, read) {
   let A, master, music, fx, air, exterior, motor, wall, hood, room, tunnel, duckMusic, duckAmb, duckCar
   let busy = false, sleeping = true, state, time = 0, cycle = 0, count = 0, bytes = 0
   let speech, announcement, duckEnd = 0, pageAway = false
-  const failed = new Set(), buffers = new Map(), loading = new Map(), jobs = []
+  const active = new Map(), failed = new Set(), buffers = new Map(), loading = new Map(), jobs = []
   const history = {}, limits = {}, loops = new Map(), shots = new Set()
   const values = {all:85, music:66, amb:80, fx:86}
   const enabled = k => k === 'all' ? cfg.snd : cfg[k+'On'] !== false
@@ -161,7 +161,9 @@ export function autumn(cfg, keep, read) {
       buffer=await new Promise((yes,no)=>A.decodeAudioData(bytesIn,yes,no))
       const size=buffer.length*buffer.numberOfChannels*4
       while(bytes+size>47000000 && buffers.size){
-        const [old,b]=buffers.entries().next().value
+        const old=Array.from(buffers.keys()).find(k=>!active.has(k))
+        if(old===undefined)throw Error('PCM cache busy')
+        const b=buffers.get(old)
         buffers.delete(old)
         bytes-=b.length*b.numberOfChannels*4
       }
@@ -224,8 +226,9 @@ export function autumn(cfg, keep, read) {
     s.buffer=b
     s.playbackRate.value=rate
     s.loop=loop
-    if(loop&&/20$/.test(key)){s.loopStart=.2;s.loopEnd=6.2}
+
     s.connect(p||g)
+    active.set(key,(active.get(key)||0)+1)
     count++
     const v={s,g,p,key}
     s.onended=()=>{
@@ -233,13 +236,15 @@ export function autumn(cfg, keep, read) {
       g.disconnect()
       p?.disconnect()
       shots.delete(v)
+      if(active.get(key)>1)active.set(key,active.get(key)-1)
+      else active.delete(key)
       count--
     }
     s.start(A.currentTime+delay,loop?roll(0,b.duration*.85):0)
     return v
   }
   function shot(k,level,rate=1,pan=0,delay=0,xyz=null,out=fx){
-    if(!A || stop() || failed.has(k) || !volume(out===exterior?'amb':'fx'))return
+    if(!A || stop() || failed.has(k) || !volume((out===exterior||out===duckAmb)?'amb':'fx'))return
     const at=A.currentTime+delay
     const late=k==='say'||k==='air'||k==='start'||k==='win'?1.5:.48
     function fire(){
@@ -251,12 +256,12 @@ export function autumn(cfg, keep, read) {
     else need(k,true).then(fire)
   }
   function bed(slot,key,out,level,rate=1,tau=.62,xyz=null,pan=0){
-    if(!(level>.003) || failed.has(key) || !volume(out===exterior?'amb':'fx'))return
+    if(!(level>.003) || failed.has(key) || !volume((out===exterior||out===duckAmb)?'amb':'fx'))return
     let v=loops.get(slot)
     if(v && v.key!==key){release(slot,v,.05);v=null}
     if(!v){
       if(!buffers.has(key)){need(key);return}
-      if(loops.size>=18)return
+      if(loops.size>=21)return
       v=voice(key,out,0,rate,pan,xyz,true)
       if(!v)return
       loops.set(slot,v)
@@ -264,8 +269,17 @@ export function autumn(cfg, keep, read) {
     v.mark=cycle
     v.tau=tau
     v.expire=0
+    if((out===exterior||out===duckAmb)&&!xyz&&key!=='trrun9'&&key!=='tracks'){
+      if(!v.wander||time>=v.wander){
+        v.wander=time+roll(2,6)
+        v.color=roll(.955,1.044)
+        v.distance=roll(.78,1.17)
+      }
+      level*=v.distance
+      rate*=v.color
+    }
     smooth(v.g.gain,level,tau)
-    smooth(v.s.playbackRate,rate,.1)
+    smooth(v.s.playbackRate,rate,v.wander?1.68:.1)
     if(xyz)point(v.p,...xyz)
   }
   function release(slot,v,d){
@@ -299,7 +313,7 @@ export function autumn(cfg, keep, read) {
     if(!volume('music')){if(!deck.paused)deck.pause();return}
     if(song && failed.has(song)){deck.pause();song=''}
     if(walk && song==='intro' && course<0 && time-changed<14)next=song
-    if(walk && course<0 && !channels.includes(song) && song!=='intro' && song!==pick && time-since<4)next=song
+    if(walk && state.sub?.rm==null && course<0 && !channels.includes(song) && song!=='intro' && song!==pick && time-since<4)next=song
     if(walk && song===pick && (deck.ended || (deck.duration-deck.currentTime<3))){
       if(!transition)wait=time+roll(41,86)
       next=''
@@ -346,15 +360,15 @@ export function autumn(cfg, keep, read) {
     if(speech)window.speechSynthesis?.cancel()
     speech=null
   }
-  function say(t){
+  function say(t,rail=false){
     if(!A||stop()||!volume('fx')||cfg.say===0)return
     cancelSay()
-    shot('say',.39)
+    if(!rail)shot('say',.39)
     duck(1.25)
-    announcement={t,at:A.currentTime+.78}
+    announcement={t,at:A.currentTime+(rail ? .42:.78)}
   }
   function narrate(){
-    if(!state.bus || cfg.say===0){if(speech||announcement)cancelSay();return}
+    if(!(state.bus||state.sub||state.rail) || cfg.say===0){if(speech||announcement)cancelSay();return}
     const api=window.speechSynthesis
     if(!announcement || announcement.at>time || !api)return
     const t=announcement.t
@@ -383,7 +397,10 @@ export function autumn(cfg, keep, read) {
     foot=-foot
     const land=k==='land', amp=land ? .47:sneak ? .105:run ? .37:.245
     const speed=(land ? .86:sneak ? .9:run?1.1:1)*roll(.95,1.05)
-    shot(variant(floor,5),amp*roll(.91,1.07),speed,foot*.105)
+    const force=land?1.14:sneak ? .91:.86+.27*sat(v/8)
+    shot(variant(floor,5),amp*force*roll(.91,1.07),speed,foot*.105)
+    if(state&&!state.inside&&state.rain>.05)shot('wet',amp*.68*state.rain,speed,foot*.14,.018)
+    if(state&&!state.inside&&state.snow>.05)shot('snow',amp*.85*state.snow,speed,foot*.11)
     if(land){
       shot('land',.36,.92)
       shot(variant(floor,5),.23,.93,-foot*.14,.071)
@@ -416,6 +433,9 @@ export function autumn(cfg, keep, read) {
         duck(k==='stamp' ? .51:1.03)
         shot(k,k==='stamp' ? .58:.39)
         break
+      case 'trrun9':return
+      case 'mel9':duck(2);shot(k,.35);break
+      case 'trin9':case 'trout9':shot(k,.29);break
       case 'pn12':shot(k,.44,v);break
       case 'um12':case 'wing12':case 'throw12':shot(k,.30,roll(.94,1.06));break
       default:shot(k,.36)
@@ -448,7 +468,7 @@ export function autumn(cfg, keep, read) {
       const doppler=same?Math.max(.87,Math.min(1.14,1+(o.d-d)/(235*dt))):1
       const coord=[dx,dz,-.85]
       const amp=sat((36-d)/14)
-      bed('pass'+i,bus?'bus0':'car0',exterior,(bus ? .31:.21)*amp,(.54+sat(v/20)*.69)*doppler,.097,coord)
+      bed('pass'+i,bus?'passBus':'passCar',exterior,(bus ? .31:.21)*amp,(.74+sat(v/20)*.56)*doppler,.097,coord)
       bed('rubber'+i,'wheel',exterior,.205*sat(v/13)*amp,(.71+sat(v/23)*.6)*doppler,.115,coord)
       if(bus&&same&&o.v>.75&&v<=.75&&allow('stop',3))shot('brake',.4,1,0,0,coord,exterior)
       o.c=c;o.d=d;o.v=v
@@ -534,7 +554,7 @@ export function autumn(cfg, keep, read) {
     const water=under?1:ch(x,z) ? .49:nearby ? .23:0
     const path=surface(roads,x,z,green)
     const tube=/터널|지하차도/.test(state.tunnelName())
-    const floor=decking||/근정전|팔각정|정전|중화전|마루|계단/.test(title)?'wood':inside?'floor':under?'stone':path.floor
+    const floor=state.sub||state.rail?'floor':decking||/근정전|팔각정|정전|중화전|마루|계단/.test(title)?'wood':inside?'floor':under?'stone':path.floor
     return {mountain,forest,palace,market,east,water,wind,bell,floor,tube,avenue:path.street}
   }
   function ambience(dt){
@@ -545,17 +565,46 @@ export function autumn(cfg, keep, read) {
     const street=avenue*(1-.68*forest)*(night ? .66:1)
     const quietSky=1-.92*wind
     const gust=1+.5*(state.snow||0)+.15*Math.sin(time*.37)+.089*Math.cos(time*.65)
-    const wet=state.rain||0
-    bed('rain','rain20',exterior,.40*wet,cabin?.9:1,.7)
-    bed('umb','umb20',exterior,state.umb?.26*wet:cabin?.22*wet:0,cabin?.8:1,.2)
+    const snow=state.snow||0
+    const wet=state.sub||state.rail?0:state.rain||0
+    bed('rain','rain20',exterior,.40*wet,cabin ? .9:1,.7)
+    bed('umb','umb20',exterior,state.umb ? .26*wet:cabin ? .22*wet:0,cabin ? .8:1,.2)
     const flow=.94+.10*Math.sin(time*.26)
-    smooth(wall.frequency,inside?970:cabin?1420:under?4100:16500,.19)
-    smooth(exterior.gain,inside ? .26:cabin ? .47:under ? .64:1,.39)
+    smooth(wall.frequency,inside?970:cabin?1420:under?4100:16500-12600*snow,.19)
+    smooth(exterior.gain,inside ? .26:cabin ? .47:under ? .64:1-.48*snow,.39)
     smooth(hood.frequency,cabin?1190:14500,.14)
     smooth(motor.gain,cabin ? .72:1,.15)
     smooth(room.gain,inside ? .42:cabin ? .085:0,.29)
     smooth(tunnel.gain,tube ? .62:under ? .14:0,.26)
+    const train=state.train, rail=state.rail, sub=state.sub
+    const store=sub?.rm?.k
+    const hall=inside&&/서울역|용산역|맞이방|대합실/.test(state.title+' '+state.site)
+    if(sub||rail||hall){
+      const moving=train?(train.ph==='run'?1:train.ph==='dep'?sat(train.t/7.2):sat(1-train.t/7.2)):rail?sat(Math.abs(rail.v)/30):0
+      const riding=!!(train||rail)
+      const shop=store!=null
+      smooth(room.gain,shop ? .28:riding ? .16:.42,.37)
+      smooth(tunnel.gain,shop ? .04:riding ? .17:.49,.4)
+      smooth(exterior.gain,.058,.38)
+      if(!volume('amb'))return
+      bed('crowd','market',duckAmb,shop ? .049:riding ? .065:.18,.91,1.13,null,.28)
+      if(shop){
+        bed('shop',['cafe','kitchen','fridge','fabric'][store],duckAmb,.149,.99,.68,null,-.32)
+        if(time>(limits.shop||0)){
+          limits.shop=time+roll(8,21)
+          shot(['cup','cup','bell12','bag1'][store],.086,roll(.82,1.11),-.27,0,null,duckAmb)
+        }
+      }else{
+        bed('rail','trrun9',duckAmb,moving*.32,.68+moving*.36,.39)
+        bed('rail2','tracks',duckAmb,moving*(rail ? .27:.15),.56+.61*moving,.34,null,-.28)
+        bed('vent','fridge',duckAmb,riding ? .092:.059,.79,.8)
+      }
+      return
+    }
     if(!volume('amb'))return
+    const mkt=inside&&/광장시장/.test(state.title+' '+state.site)
+    if(mkt){bed('mktA','market',duckAmb,.26,.97,1.1,null,.24);bed('mktB','kitchen',duckAmb,.21,1.02,.8,null,-.3)}
+    bed('wetStreet','spray',exterior,.108*wet*street,1,.7,null,-.28)
     if(cfg.life && wind<.61 && !under){
       traffic(dt)
       crossing()
@@ -584,6 +633,7 @@ export function autumn(cfg, keep, read) {
   }
   let braking=false, prevV, gear=0, prevSpeed=0, shifted=0, blink=-1, throttle=0, brake=0
   const kind=v=>v.m.bike?'bike':v.type==='sport'?'sport':v.type==='bus'?'bus':'car'
+  const banks={bike:[1680,3750,6850],car:[860,2020,4410],sport:[1090,3150,6270],bus:[620,1170,2020]}
   const gears={bike:[24],car:[9,16,24,33,45],sport:[13,22,32,43,56],bus:[5,10,16,22,32]}
   function drive(){
     const {car:v,rider,skid,bl,siren}=state
@@ -601,11 +651,16 @@ export function autumn(cfg, keep, read) {
       if(v)shot('gear',.131,gear>last ? .86:1.03,0,0,null,motor)
     }
     const rpm=sat(speed/bands[gear]*.88+load*.162)
-    const pitch=(k==='bike' ? .76:k==='bus' ? .63:.54)+rpm*(k==='sport'?1.87:1.54)
-    const level=(v?.hp<=0?0:(.255+load*.215+rpm*.079))*(time-shifted<.15 ? .71:1)
-    const mix=sat((rpm-.28)*1.58)
-    bed('idle',k+'0',motor,level*Math.sqrt(1-mix),pitch,.092)
-    bed('rev',k+'1',motor,level*Math.sqrt(mix),pitch/1.65,.085)
+    const [idle,mid,top]=banks[k]
+    const target=idle+(top-idle)*rpm*(v?.hp<=0?0:1)
+    const level=(v?.hp<=0?0:(.23+load*.17+rpm*.067))*(time-shifted<.15 ? .71:1)
+    const a=sat((Math.log(target/idle)/Math.log(mid/idle)-.23)*1.72)
+    const b=sat((Math.log(target/mid)/Math.log(top/mid)-.21)*1.71)
+    const rate=r=>Math.max(.69,Math.min(1.48,target/r))
+    bed('idle',k+'0',motor,level*Math.cos(a*1.5708),rate(idle),.088)
+    bed('rev',k+'1',motor,level*Math.sin(a*1.5708)*Math.cos(b*1.5708),rate(mid),.083)
+    bed('red',k+'2',motor,level*Math.sin(b*1.5708),rate(top),.071)
+    bed('spray','spray',motor,(state.rain||0)*.175*sat(speed/14),.89+speed*.009,.27)
     bed('wheel','wheel',motor,.227*sat(speed/18),.61+sat(speed/40)*.93,.17)
     bed('slide','skid',motor,v?skid*.27:0,v?.off ? .52:.92+rpm*.11,.069)
     if(((k==='bus'&&speed<.6&&prevSpeed>=.6)||(!braking&&brake&&v&&speed>3))&&allow('brake',2.2))
@@ -640,7 +695,9 @@ export function autumn(cfg, keep, read) {
     }
     const theme=['town','court','court','night','hill'][course]||
       (scene.mountain>.34?'hill':scene.east>.41||tod===2?'night':scene.palace>.3?'court':'town')
-    score(theme)
+    const shop=state.sub?.rm?.k
+    score(shop!=null?['town','intro','night','hill'][shop]:theme)
+    smooth(music.gain,volume('music')*(shop!=null ? .49:state.sub||state.rail ? .51:1),.48)
     narrate()
     drive()
     ambience(dt)
@@ -663,6 +720,11 @@ export function autumn(cfg, keep, read) {
     foot:(k,v,s)=>step(k,v,s,scene?.floor||'stone'),
     start(v){
       throttle=brake=0
+      if(v.type==='cycle')return
+      if(A&&!stop()&&volume('fx'))for(let i=0;i<3;i++){
+        const key=kind(v)+i
+        if(!buffers.has(key)&&!failed.has(key))need(key)
+      }
       if(v.type==='bus')fxEvent('air')
       else shot('ignite',.236,v.m.bike?1.36:v.type==='sport'?1.14:.93,0,0,null,motor)
     },
